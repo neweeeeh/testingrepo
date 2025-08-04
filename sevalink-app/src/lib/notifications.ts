@@ -1,5 +1,4 @@
-import nodemailer from 'nodemailer';
-
+// Simple notification system for testing (no external APIs required)
 interface NotificationData {
   complaintId: string;
   status: string;
@@ -8,144 +7,121 @@ interface NotificationData {
   departmentName: string;
 }
 
-// Email notification service
-const emailTransporter = nodemailer.createTransporter({
-  host: process.env.EMAIL_SERVER_HOST || 'smtp.gmail.com',
-  port: parseInt(process.env.EMAIL_SERVER_PORT || '587'),
-  secure: false,
-  auth: {
-    user: process.env.EMAIL_SERVER_USER,
-    pass: process.env.EMAIL_SERVER_PASSWORD,
-  },
-});
-
-export async function sendEmailNotification(
-  email: string,
-  data: NotificationData
-): Promise<boolean> {
-  try {
-    const statusMessages = {
-      new: 'Your complaint has been received and is being processed.',
-      under_review: 'Your complaint is currently under review by our team.',
-      in_progress: 'We are actively working on resolving your complaint.',
-      resolved: 'Great news! Your complaint has been resolved.',
-      closed: 'Your complaint has been closed.'
-    };
-
-    const emailHtml = `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <style>
-            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-            .header { background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%); color: white; padding: 20px; text-align: center; }
-            .content { padding: 20px; }
-            .complaint-id { background: #f0f7ff; padding: 15px; border-left: 4px solid #3b82f6; margin: 20px 0; }
-            .status { display: inline-block; padding: 8px 16px; border-radius: 20px; font-weight: bold; text-transform: uppercase; }
-            .status.resolved { background: #dcfce7; color: #166534; }
-            .status.in_progress { background: #fef3c7; color: #92400e; }
-            .status.under_review { background: #fef3c7; color: #92400e; }
-            .status.new { background: #dbeafe; color: #1e40af; }
-            .footer { background: #f8fafc; padding: 20px; text-align: center; color: #64748b; }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <h1>🏛️ SevaLink - सेवालिंक</h1>
-            <p>Government of Bihar | Complaint Update</p>
-          </div>
-          
-          <div class="content">
-            <h2>Dear ${data.citizenName},</h2>
-            
-            <p>We have an update regarding your complaint:</p>
-            
-            <div class="complaint-id">
-              <strong>Complaint ID:</strong> ${data.complaintId}<br>
-              <strong>Department:</strong> ${data.departmentName}<br>
-              <strong>New Status:</strong> <span class="status ${data.status}">${data.status.replace('_', ' ')}</span>
-            </div>
-            
-            <p><strong>Update:</strong> ${data.note}</p>
-            
-            <p>${statusMessages[data.status as keyof typeof statusMessages]}</p>
-            
-            <p>You can track your complaint anytime at: 
-              <a href="${process.env.APP_URL}/complaints/track?id=${data.complaintId}">
-                Track Complaint
-              </a>
-            </p>
-            
-            <p>Thank you for using SevaLink.</p>
-          </div>
-          
-          <div class="footer">
-            <p>SevaLink - Connecting Citizens to Government Services</p>
-            <p>Government of Bihar | Digital India Initiative</p>
-            <p>For support: help@sevalink.gov.in | +91-612-2234567</p>
-          </div>
-        </body>
-      </html>
-    `;
-
-    await emailTransporter.sendMail({
-      from: process.env.EMAIL_FROM || 'noreply@sevalink.gov.in',
-      to: email,
-      subject: `SevaLink: Complaint ${data.complaintId} - Status Update`,
-      html: emailHtml,
-    });
-
-    return true;
-  } catch (error) {
-    console.error('Email notification error:', error);
-    return false;
-  }
+interface NotificationResult {
+  success: boolean;
+  method: string;
+  message: string;
+  timestamp: Date;
 }
 
-// SMS notification service (TextLocal API)
-export async function sendSMSNotification(
-  phone: string,
-  data: NotificationData
-): Promise<boolean> {
-  try {
-    const message = `SevaLink Update: Your complaint ${data.complaintId} status changed to ${data.status.toUpperCase()}. ${data.note} Track at: ${process.env.APP_URL}/complaints/track?id=${data.complaintId}`;
-
-    // For demo purposes, we'll log the SMS instead of actually sending
-    // In production, integrate with TextLocal API
-    console.log(`📱 SMS to ${phone}: ${message}`);
-    
-    // Actual TextLocal integration would look like:
-    // const response = await fetch('https://api.textlocal.in/send/', {
-    //   method: 'POST',
-    //   headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    //   body: new URLSearchParams({
-    //     apikey: process.env.TEXTLOCAL_API_KEY!,
-    //     numbers: phone,
-    //     message: message,
-    //     sender: process.env.TEXTLOCAL_SENDER || 'SEVALK'
-    //   })
-    // });
-
-    return true;
-  } catch (error) {
-    console.error('SMS notification error:', error);
-    return false;
-  }
-}
+// Store notifications in memory for testing (in production, this would be a database)
+export const notificationLog: Array<{
+  id: string;
+  complaintId: string;
+  email: string;
+  phone: string;
+  method: string;
+  status: string;
+  message: string;
+  timestamp: Date;
+}> = [];
 
 // Combined notification service
 export async function sendNotifications(
   email: string,
   phone: string,
   data: NotificationData
-): Promise<{ email: boolean; sms: boolean }> {
-  const results = await Promise.allSettled([
-    sendEmailNotification(email, data),
-    sendSMSNotification(phone, data)
-  ]);
+): Promise<{
+  email: NotificationResult;
+  sms: NotificationResult;
+}> {
+  
+  const emailMessage = `
+Dear ${data.citizenName},
+
+Your complaint #${data.complaintId} has been updated.
+
+Status: ${data.status.toUpperCase()}
+Department: ${data.departmentName}
+Update: ${data.note}
+
+Thank you for using SevaLink.
+
+Best regards,
+SevaLink Team
+  `.trim();
+
+  const smsMessage = `SevaLink: Complaint #${data.complaintId} status updated to ${data.status.toUpperCase()}. ${data.note}`;
+
+  // Simulate email notification
+  const emailResult: NotificationResult = {
+    success: true,
+    method: 'email',
+    message: 'Email notification logged successfully',
+    timestamp: new Date()
+  };
+
+  // Simulate SMS notification
+  const smsResult: NotificationResult = {
+    success: true,
+    method: 'sms',
+    message: 'SMS notification logged successfully',
+    timestamp: new Date()
+  };
+
+  // Log notifications for testing
+  const notificationId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  
+  notificationLog.push({
+    id: notificationId,
+    complaintId: data.complaintId,
+    email,
+    phone,
+    method: 'email',
+    status: 'sent',
+    message: emailMessage,
+    timestamp: new Date()
+  });
+
+  notificationLog.push({
+    id: notificationId + '-sms',
+    complaintId: data.complaintId,
+    email,
+    phone,
+    method: 'sms',
+    status: 'sent',
+    message: smsMessage,
+    timestamp: new Date()
+  });
+
+  // Console log for debugging
+  console.log('📧 Email notification (simulated):', {
+    to: email,
+    subject: `Complaint #${data.complaintId} Status Update`,
+    message: emailMessage
+  });
+
+  console.log('📱 SMS notification (simulated):', {
+    to: phone,
+    message: smsMessage
+  });
 
   return {
-    email: results[0].status === 'fulfilled' ? results[0].value : false,
-    sms: results[1].status === 'fulfilled' ? results[1].value : false
+    email: emailResult,
+    sms: smsResult
   };
+}
+
+// Function to get notification history for testing
+export function getNotificationHistory(complaintId?: string) {
+  if (complaintId) {
+    return notificationLog.filter(log => log.complaintId === complaintId);
+  }
+  return notificationLog;
+}
+
+// Function to clear notification log (for testing)
+export function clearNotificationLog() {
+  notificationLog.length = 0;
+  return { message: 'Notification log cleared' };
 } 

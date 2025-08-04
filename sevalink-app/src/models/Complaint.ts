@@ -13,6 +13,7 @@ export interface IComplaint extends Document {
     phone: string;
     address: string;
   };
+  citizenId?: mongoose.Types.ObjectId;
   department: {
     id: mongoose.Types.ObjectId;
     name: string;
@@ -83,6 +84,11 @@ const ComplaintSchema = new Schema<IComplaint>({
     email: { type: String, required: true, trim: true, lowercase: true },
     phone: { type: String, required: true, trim: true },
     address: { type: String, required: true, trim: true }
+  },
+  citizenId: {
+    type: Schema.Types.ObjectId,
+    ref: 'Citizen',
+    required: false
   },
   department: {
     id: { type: Schema.Types.ObjectId, ref: 'Department', required: true },

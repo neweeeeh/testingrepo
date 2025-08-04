@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/mongodb';
 import Complaint from '@/models/Complaint';
 import Department from '@/models/Department';
+import Citizen from '@/models/Citizen';
 
 // Generate unique complaint ID
 function generateComplaintId(): string {
@@ -38,9 +39,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     
     // Validate required fields
-    const { title, description, category, priority, citizen, location } = body;
+    const { title, description, category, priority, citizen, location, citizenId } = body;
     
-    if (!title || !description || !category || !citizen || !location) {
+    if (!title || !description || !category || (!citizen && !citizenId)) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
@@ -49,8 +50,24 @@ export async function POST(request: NextRequest) {
 
     await connectToDatabase();
 
+    // Get citizen information
+    let citizenData = citizen;
+    if (citizenId) {
+      const citizenDoc = await Citizen.findById(citizenId);
+      if (citizenDoc) {
+        citizenData = {
+          name: citizenDoc.name,
+          email: citizenDoc.email,
+          phone: citizenDoc.phone,
+          address: citizenDoc.address
+        };
+        // Update complaint count
+        await citizenDoc.incrementComplaintCount();
+      }
+    }
+
     // Smart routing to determine department
-    const department = await smartRouting(category, location.pincode);
+    const department = await smartRouting(category, location?.pincode || citizenData?.pincode);
     
     if (!department) {
       return NextResponse.json(
@@ -69,8 +86,13 @@ export async function POST(request: NextRequest) {
       description,
       category,
       priority: priority || 'medium',
-      citizen,
-      location,
+      citizen: citizenData,
+      citizenId: citizenId || null,
+      location: location || {
+        pincode: citizenData?.pincode,
+        district: 'Patna',
+        state: 'Bihar'
+      },
       department: {
         id: department._id,
         name: department.name
@@ -80,17 +102,27 @@ export async function POST(request: NextRequest) {
         timestamp: new Date(),
         note: 'Complaint submitted successfully'
       }],
-      tags: generateTags(title, description, category)
+      tags: generateTags(title, description, category),
+      attachments: body.attachments || []
     });
 
     await complaint.save();
+
+    // Log notification (simulated)
+    console.log(`📧 Email notification sent to: ${citizenData.email}`);
+    console.log(`📱 SMS notification sent to: ${citizenData.phone}`);
+    console.log(`📋 Complaint ${complaintId} assigned to ${department.name}`);
 
     return NextResponse.json({
       success: true,
       complaintId,
       message: 'Complaint filed successfully',
       department: department.name,
-      estimatedResponseTime: `${department.responseTime} hours`
+      estimatedResponseTime: `${department.responseTime} hours`,
+      citizen: {
+        name: citizenData.name,
+        email: citizenData.email
+      }
     }, { status: 201 });
 
   } catch (error) {

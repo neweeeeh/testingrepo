@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
@@ -9,8 +9,6 @@ export const metadata: Metadata = {
   description: "Connecting Citizens to Government Services - File, track, and resolve complaints across all government departments in a single portal.",
   keywords: ["government", "complaint", "citizen services", "Bihar", "Digital India", "SevaLink"],
   authors: [{ name: "SevaLink Team" }],
-  viewport: "width=device-width, initial-scale=1",
-  themeColor: "#3b82f6",
   robots: "index, follow",
   openGraph: {
     title: "SevaLink - सेवालिंक | Unified Citizen Complaint Portal",
@@ -18,6 +16,12 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
   }
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#3b82f6',
 };
 
 export default function RootLayout({
